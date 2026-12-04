@@ -30,6 +30,19 @@ async function getWorker() {
 
 // 여러 장을 한꺼번에 넣어도 한 장씩 차례로
 let chain = Promise.resolve();
+let pending = 0;      // 기다리거나 진행 중인 인식 수
+let idleTimer = 0;
+
+/** 인식 엔진을 메모리에서 내림 (진행 중인 인식이 없을 때만) — 다음 인식 때 자동으로 다시 준비 */
+export async function releaseOcr() {
+  clearTimeout(idleTimer);
+  if (pending || !workerP) return;
+  const p = workerP;
+  workerP = null;
+  try { (await p).terminate(); } catch { /* 무시 */ }
+}
+// 인식이 끝나고 30초 동안 새 인식이 없으면 자동으로 내림 (휴대폰 메모리 확보)
+const scheduleRelease = () => { clearTimeout(idleTimer); idleTimer = setTimeout(releaseOcr, 30000); };
 
 /**
  * 가로가 더 긴 사진은 그대로 먼저 읽고, 잘 안 읽히면 90°·270°도 읽어 더 잘 읽힌 쪽을 고름
@@ -37,6 +50,8 @@ let chain = Promise.resolve();
  * @returns {Promise<{text:string, rotation:number, date:string, merchant:string, amount:number|''}>}
  */
 export function recognize(bitmap, onProgress) {
+  pending++;
+  clearTimeout(idleTimer);
   const job = chain.then(async () => {
     initCb = onProgress || null;
     const w = await getWorker();
@@ -80,5 +95,6 @@ export function recognize(bitmap, onProgress) {
     return { text, rotation: best.rotation, confidence: best.conf, ...parsed };
   });
   chain = job.catch(() => {});
+  job.finally(() => { pending--; if (!pending) scheduleRelease(); }).catch(() => {});
   return job;
 }

@@ -5,7 +5,9 @@ const QUALITIES = [0.82, 0.72, 0.62, 0.52, 0.42];
 
 const toBlob = (canvas, type, q) => new Promise((r) => canvas.toBlob(r, type, q));
 
-export async function loadBitmap(file) {
+const RAW_MAX = 4000; // 불러온 원본의 긴 변 상한 — 5,000만 화소 이상 고해상도 사진을 1,200만 화소 수준으로 줄여 메모리 절약 (글자 인식에 필요한 해상도는 유지)
+
+async function decode(file) {
   if ('createImageBitmap' in window) {
     try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { /* 아래 방식 */ }
   }
@@ -18,6 +20,28 @@ export async function loadBitmap(file) {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** 사진 파일 → 그림 (긴 변 4,000px 넘으면 바로 줄이고 원본은 메모리에서 내림) */
+export async function loadBitmap(file) {
+  const src = await decode(file);
+  const long = Math.max(src.width, src.height);
+  if (long <= RAW_MAX) return src;
+  const s = RAW_MAX / long;
+  const w = Math.round(src.width * s), h = Math.round(src.height * s);
+  let out;
+  try {
+    out = await createImageBitmap(src, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
+  } catch {
+    out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const ctx = out.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, 0, 0, w, h);
+  }
+  if (src.close) src.close();
+  return out;
 }
 
 function drawTo(src, w, h, filter = '') {

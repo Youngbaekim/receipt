@@ -4,7 +4,8 @@ import { getTheme, setTheme } from './theme.js';
 import { signIn, signOutUser, watchAuth, finishRedirect } from './firebase.js';
 import * as store from './store.js';
 import { loadBitmap, compressImage, makeThumb, dataURLToBlob, rotateCanvas } from './image.js';
-import { recognize } from './ocr.js';
+import { recognize, releaseOcr } from './ocr.js';
+import { openCamera, cameraSupported } from './camera.js';
 import { openCropper } from './crop.js';
 import { STATUS, exportExcel, exportBackup, printEvidence } from './export.js';
 import { openMinutes } from './minutes.js';
@@ -303,14 +304,15 @@ const parseAmount = (s) => {
 
 /* ───────── 추가 ───────── */
 async function addFiles(files) {
-  const imgs = [...files].filter((f) => f.type.startsWith('image/'));
+  // 파일(사진 고르기·붙여넣기) 또는 앱 안 카메라로 찍은 그림
+  const imgs = [...files].filter((f) => !(f instanceof Blob) || f.type.startsWith('image/'));
   if (!imgs.length) return;
   if (!state.user) return toast('먼저 로그인해 주세요.');
   let firstId = null;
   let added = 0;
   for (const [k, file] of imgs.entries()) {
     try {
-      const raw = await loadBitmap(file);
+      const raw = file instanceof Blob ? await loadBitmap(file) : file;
       // 자르기 화면: 네 모퉁이를 영수증에 맞춤 (취소하면 이 사진은 추가하지 않음)
       const bitmap = await openCropper(raw, { index: k + 1, total: imgs.length });
       if (!bitmap) { if (raw.close) raw.close(); continue; }
@@ -501,11 +503,44 @@ function openPop(anchor, html, bind) {
 }
 const closePop = () => { $('#pop').hidden = true; };
 
-function addMenu(anchor) {
-  openPop(anchor, `
-    <button data-a="camera">📷 사진 찍기</button>
-    <button data-a="pick">🖼 사진 고르기 <span class="k">여러 장 가능</span></button>
-    <button data-a="manual">✍ 직접 입력 <span class="k">사진 없이</span></button>`);
+/* ───────── 큰 팝업 (화면 가운데, 배경 어둡게) — YB Family Food Diary와 같은 모양 ───────── */
+function openSheet(html) {
+  closePop();
+  const sh = $('#sheet');
+  $('.sheet-card', sh).innerHTML = html;
+  sh.hidden = false;
+  document.body.classList.add('sheet-open');
+  setTimeout(() => $('.sheet-card button.big', sh)?.focus(), 30);
+}
+function closeSheet() {
+  $('#sheet').hidden = true;
+  document.body.classList.remove('sheet-open');
+}
+
+function addMenu() {
+  openSheet(`
+    <h3>영수증 추가</h3>
+    <div class="sheet-btns">
+      <button class="big" data-a="camera"><span class="ic">📷</span><b>사진 찍기</b><small>앱 안에서 바로 촬영</small></button>
+      <button class="big" data-a="pick"><span class="ic">🖼</span><b>사진 고르기</b><small>앨범에서 · 여러 장 가능</small></button>
+      <button class="big wide" data-a="manual"><span class="ic">✍</span><span class="tx"><b>직접 입력</b><small>사진 없이 일자·가맹점·금액만</small></span></button>
+    </div>
+    <button class="sheet-cancel" data-close>취소</button>`);
+}
+
+/** 앱 안 카메라로 촬영 → 자르기 → 저장 (카메라를 못 쓰면 휴대폰 카메라 앱으로) */
+async function takePhoto() {
+  if (!state.user) return toast('먼저 로그인해 주세요.');
+  await releaseOcr(); // 촬영 전 메모리 확보
+  if (!cameraSupported()) return $('#file-camera').click();
+  try {
+    const photo = await openCamera();
+    if (photo) addFiles([photo]);
+  } catch (e) {
+    console.warn('[YB-Receipt] 앱 안 카메라 사용 불가', e.cause || e);
+    toast('카메라 권한이 없어 휴대폰 카메라 앱으로 엽니다. (주소창 왼쪽 자물쇠 → 권한에서 카메라 허용)', 5000);
+    $('#file-camera').click();
+  }
 }
 
 function mainMenu(anchor) {
@@ -531,8 +566,9 @@ function mainMenu(anchor) {
 
 async function doAction(a) {
   closePop();
-  if (a === 'camera') return $('#file-camera').click();
-  if (a === 'pick') return $('#file-pick').click();
+  closeSheet();
+  if (a === 'camera') return takePhoto();
+  if (a === 'pick') { await releaseOcr(); return $('#file-pick').click(); }
   if (a === 'manual') return addManual();
   if (a === 'restore') return $('#file-restore').click();
   if (a === 'minutes') return sendToMinutes();
@@ -606,6 +642,11 @@ function bind() {
   $('#fab').onclick = (e) => { e.stopPropagation(); addMenu(e.currentTarget); };
   $('#btn-menu').onclick = (e) => { e.stopPropagation(); mainMenu(e.currentTarget); };
   $('#pop').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-a]');
+    if (b) doAction(b.dataset.a);
+  });
+  $('#sheet').addEventListener('click', (e) => {
+    if (e.target.id === 'sheet' || e.target.closest('[data-close]')) return closeSheet();
     const b = e.target.closest('button[data-a]');
     if (b) doAction(b.dataset.a);
   });
@@ -742,6 +783,7 @@ function bind() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (!$('#viewer').hidden) $('#viewer').hidden = true;
+      else if (!$('#sheet').hidden) closeSheet();
       else closePop();
     }
   });
