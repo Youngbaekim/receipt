@@ -319,6 +319,8 @@ body.cropping { overflow: hidden; }
 .mn-sec { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--pane); }
 .mn-sec h2 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; font-size: 14px; color: var(--accent); }
 .mn-link { font-size: 12.5px; font-weight: 500; color: var(--accent); }
+.mn-meet-att { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.mn-meet-att .btn-ghost { padding: 4px 10px; font-size: 12.5px; }
 .mn-wide { width: 100%; max-width: none; }
 .mn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .mn-rc { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 1.55; }
@@ -380,7 +382,38 @@ body.cropping { overflow: hidden; }
 .rc-doc .act td:nth-child(2), .rc-doc .act td:nth-child(3) { text-align: center; white-space: nowrap; }
 .rc-doc mark { background: var(--st-todo-bg); color: var(--st-todo); font-weight: 700; padding: 0 2px; border-radius: 3px; }
 .rc-tr summary { cursor: pointer; font-size: 13px; color: var(--soft); }
-.rc-tr pre { max-height: 360px; overflow: auto; margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); font: 12.5px/1.6 var(--font); white-space: pre-wrap; }
+.rc-trx { display: block; width: 100%; min-height: 240px; max-height: 60vh; margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); color: var(--ink); font: 13px/1.65 var(--font); white-space: pre-wrap; resize: vertical; outline: none; }
+.rc-trx:focus { border-color: var(--accent); background: var(--pane); }
+/* 회의 정보: 일자·시작 시각·장소 한 줄 */
+.mn-row3 { display: grid; grid-template-columns: 1.1fr .8fr 1.5fr; gap: 10px; }
+@media (max-width: 560px) { .mn-row3 { grid-template-columns: 1fr 1fr; } .mn-row3 .field:last-child { grid-column: 1 / -1; } }
+.rc-src { font-style: normal; font-weight: 400; color: var(--soft); }
+.rc-edhint { margin-top: -4px; }
+/* ③ 회의록 바로 고치기 */
+.rc-doc .ed { outline: none; border-radius: 4px; padding: 0 3px; margin: 0 -3px; min-height: 1.5em; transition: background .12s; cursor: text; }
+.rc-doc .ed:hover { background: var(--accent-soft); }
+.rc-doc .ed:focus { background: var(--pane); box-shadow: 0 0 0 2px var(--accent); }
+.rc-doc .ed:empty::before { content: attr(data-ph); color: var(--soft); opacity: .65; }
+.rc-doc li.ed { margin: 2px 0; }
+.rc-doc .ed-ul { min-height: 2px; }
+.rc-doc .ed-add { display: inline-block; margin: 4px 0 2px; padding: 2px 9px; border: 1px dashed var(--line); border-radius: 6px; background: none; color: var(--soft); font-size: 12.5px; cursor: pointer; }
+.rc-doc .ed-add:hover { color: var(--accent); border-color: var(--accent); }
+.rc-doc .ed-ags { counter-reset: ag; }
+.rc-doc .ed-ag { counter-increment: ag; }
+.rc-doc .ed-ag h4 { display: flex; align-items: baseline; gap: 4px; }
+.rc-doc .ed-ag h4 .ed { flex: 1; }
+.rc-doc .ed-no::before { content: counter(ag) ")"; }
+.rc-doc .ed-x { flex: none; width: 24px; height: 24px; border-radius: 6px; background: none; color: var(--soft); font-size: 12px; cursor: pointer; }
+.rc-doc .ed-x:hover { background: var(--st-todo-bg); color: var(--danger); }
+@media (hover: hover) { .rc-doc .ed-x { opacity: 0; } .rc-doc .ed-ag:hover .ed-x, .rc-doc tr:hover .ed-x, .rc-doc .ed-x:focus-visible { opacity: 1; } }
+.rc-doc .ed-act th.ed-xc, .rc-doc .ed-act td.ed-xc { width: 30px; padding: 2px; border: 0; background: none; text-align: center; vertical-align: middle; }
+.rc-doc .ed-act td:nth-child(2) .ed, .rc-doc .ed-act td:nth-child(3) .ed { text-align: center; }
+.rc-doc .ed-meta td, .rc-doc .ed-meta th { vertical-align: middle; }
+.rc-doc .ed-when { white-space: normal; }
+.rc-doc .ed-when input { width: auto; max-width: 100%; margin: 1px 2px 1px 0; padding: 2px 3px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; }
+.rc-doc .ed-when input:hover { background: var(--accent-soft); }
+.rc-doc .ed-when input:focus { outline: none; border-color: var(--accent); background: var(--pane); }
+.rc-doc .ed-end { color: var(--soft); font-size: 12.5px; white-space: nowrap; }
 .rc-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .rc-btns .btn-primary, .rc-btns .btn-ghost { padding: 10px 14px; font-size: 14px; }
 .rc-btns .btn-ghost:disabled { opacity: .45; }

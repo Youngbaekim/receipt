@@ -1,10 +1,11 @@
 // 회의록 만들기 — 올려 둔 영수증을 골라 혁신사업 지출결의 양식(회의록·서명부·영수증 붙임, HWPX)을 채워 저장
 // 양식 틀은 public/minutes 에 있고, 압축은 브라우저 기본 기능(CompressionStream)으로 처리
-import { loadImageBlob } from './store.js';
+import { loadImageBlob, listMeetings } from './store.js';
 import { canPickDir, canPickFile, getDir, pickDir, forgetDir, allowDir, saveToDir, askFile, writeFile } from './savedir.js';
 
 const BASE = `${import.meta.env.BASE_URL}minutes/`;
 const DRAFT_URL = 'https://claude.ai/artifact/JznaLYCjLERJUzYPnehGFo'; // 본문 초안을 만드는 Claude 회의록 생성기
+const MINUTES_APP = 'https://youngbaekim.github.io/minutes/'; // YB-Minutes 녹취 회의록 (같은 Firestore 회의록을 씀)
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const MAX_ATT = 40;
 const WORK_START = 9 * 60;   // 업무시간 시작 09:00
@@ -198,8 +199,8 @@ const SKELETON = '1. 주요 논의 내용\n * 소주제\n   - 세부 내용\n\n2
 
 /**
  * 회의록 만들기 화면 열기
- * @param {{list:object[], selId:string|null, prefill?:{topic?:string, gist?:string, date?:string}}} opt
- *   list=올려 둔 영수증 전체, selId=먼저 골라 둘 영수증, prefill=녹음 회의록에서 넘겨받은 주제·요지·일자
+ * @param {{list:object[], selId:string|null, prefill?:{topic?:string, gist?:string, date?:string, time?:string, end?:string, place?:string}}} opt
+ *   list=올려 둔 영수증 전체, selId=먼저 골라 둘 영수증, prefill=녹음 회의록에서 넘겨받은 주제·요지·일자·시각·장소
  */
 export function openMinutes({ list, selId, prefill }) {
   $('#minutes')?.remove();
@@ -228,6 +229,8 @@ export function openMinutes({ list, selId, prefill }) {
 
     <section class="mn-sec">
       <h2>회의 정보</h2>
+      <label class="field"><span>녹취 회의록 불러오기 <a class="mn-link" href="${MINUTES_APP}" target="_blank" rel="noopener">녹취 회의록 열기 ↗</a></span><select id="mn-meet" class="sel mn-wide"><option value="">불러오는 중…</option></select></label>
+      <p class="mn-meta mn-meet-att" id="mn-meet-att" hidden></p>
       <div class="mn-row">
         <label class="field"><span>회의 일자</span><input type="date" id="mn-date" /></label>
         <label class="field"><span>사업관리코드</span><input id="mn-code" value="${esc(p.code || 'LP18-1-2')}" /></label>
@@ -420,13 +423,54 @@ export function openMinutes({ list, selId, prefill }) {
   q('#mn-date').value = '';
   if (selId && rcs.some((r) => r.id === selId)) q('#mn-rc').value = selId;
   pick();
-  if (prefill) {
-    if (prefill.topic) q('#mn-topic').value = prefill.topic;
-    if (prefill.gist) q('#mn-gist').value = prefill.gist;
-    if (prefill.date) { q('#mn-date').value = prefill.date; dateTouched = true; }
-    msg('녹음 회의록의 요지를 넣었습니다. ✨ 초안 만들기를 누르세요.');
+  function fill(p, note) {
+    if (p.topic) q('#mn-topic').value = p.topic;
+    if (p.gist) q('#mn-gist').value = p.gist;
+    if (p.date) { q('#mn-date').value = p.date; dateTouched = true; }
+    if (p.time) { q('#mn-t1').value = p.time; q('#mn-t2').value = p.end || endOf(p.time); timeTouched = true; }
+    if (p.place) q('#mn-place').value = p.place;
+    msg(note);
     refresh();
   }
+  if (prefill) fill(prefill, '녹음 회의록의 요지를 넣었습니다. ✨ 초안 만들기를 누르세요.');
+
+  /* 녹취 회의록 불러오기 — YB-Minutes(또는 이 앱의 🎙 녹음 회의록)에서 만든 회의록 */
+  let meets = [];
+  const clean = (a) => (a || []).map((x) => String(x || '').trim()).filter(Boolean);
+  const mEnd = (m) => {
+    const t = /^(\d{1,2}):(\d{2})$/.exec(m.time || '');
+    if (!t || !m.durationSec) return '';
+    const v = Math.min(+t[1] * 60 + +t[2] + Math.round(m.durationSec / 60), 23 * 60 + 59);
+    return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`;
+  };
+  const mTitle = (m) => (m.title || '').trim() || m.minutes?.title || m.fileName || '제목 없음';
+  listMeetings(60).then((l) => {
+    meets = l.filter((m) => m.minutes);
+    q('#mn-meet').innerHTML = meets.length
+      ? `<option value="">— 녹취 회의록 고르기 (${meets.length}건) —</option>${meets.map((m) => `<option value="${esc(m.id)}">${esc((m.date || '').replace(/-/g, '.'))}${m.time ? ` ${esc(m.time)}` : ''} · ${esc(mTitle(m))}${m.place ? ` (${esc(m.place)})` : ''}</option>`).join('')}`
+      : '<option value="">녹취 회의록이 없습니다</option>';
+  }).catch((e) => { console.warn('[YB-Receipt] 녹취 회의록 목록', e); q('#mn-meet').innerHTML = '<option value="">녹취 회의록을 불러오지 못했습니다</option>'; });
+  q('#mn-meet').onchange = (e) => {
+    const m = meets.find((x) => x.id === e.target.value);
+    const box = q('#mn-meet-att');
+    if (!m) { box.hidden = true; return; }
+    const gist = clean(m.minutes.gist).length ? clean(m.minutes.gist) : clean(m.minutes.decisions);
+    fill({ topic: mTitle(m), gist: gist.join('\n'), date: m.date, time: m.time, end: mEnd(m), place: (m.place || '').trim() },
+      `녹취 회의록 '${mTitle(m)}'의 일시·장소·요지를 넣었습니다. ✨ 초안 만들기를 누르세요.`);
+    const people = String(m.people || '').split(/[,，、\n]/).map((x) => x.trim()).filter(Boolean);
+    box.hidden = !people.length;
+    if (!people.length) return;
+    box.innerHTML = `녹취 회의록 참석자: ${esc(people.join(', '))} <button type="button" class="btn-ghost" id="mn-att-add">참석자 칸에 넣기</button>`;
+    q('#mn-att-add').onclick = () => {
+      const ta = q('#mn-att');
+      const have = ta.value;
+      const add = people.filter((x) => !have.includes(x.split(/\s+/)[0])).map((x) => `(소속) ${x}`);
+      if (!add.length) { msg('참석자가 이미 모두 들어 있습니다.'); return; }
+      ta.value = `${have.replace(/\s+$/, '')}\n${add.join('\n')}`;
+      msg(`참석자 ${add.length}명을 넣었습니다. '(소속)'을 실제 소속으로 고쳐 주세요 (한 줄: 소속 성명 직위).`);
+      refresh();
+    };
+  };
   if (!q('#mn-date').value) {
     const n = new Date();
     q('#mn-date').value = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
