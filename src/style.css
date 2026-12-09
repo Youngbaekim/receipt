@@ -344,3 +344,44 @@ body.cropping { overflow: hidden; }
 .mn-gen .btn-ghost { padding: 9px 14px; font-size: 14px; font-weight: 600; color: var(--accent); border-color: var(--accent); }
 .mn-gen .btn-ghost:disabled { opacity: .5; }
 .mn-gen .mn-meta { flex: 1 1 240px; }
+
+/* ───────── 녹음으로 회의록 만들기 ───────── */
+.rc-pick { align-self: flex-start; padding: 11px 18px; font-size: 15px; }
+.rc-pick:disabled, .rc-go:disabled { opacity: .45; cursor: not-allowed; }
+.rc-go { padding: 10px 18px; font-size: 14px; }
+.rc-file { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.rc-saved summary { list-style: none; cursor: pointer; }
+.rc-saved summary::-webkit-details-marker { display: none; }
+.rc-saved summary h2::after { content: '▾'; margin-left: auto; }
+.rc-saved[open] summary h2::after { content: '▴'; }
+.rc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rc-list li { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 10px; }
+.rc-list li:hover { border-color: var(--accent); }
+.rc-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; text-align: left; }
+.rc-open b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-open small { font-size: 12px; color: var(--soft); }
+.rc-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--soft); }
+.rc-steps li.now { color: var(--accent); font-weight: 700; }
+.rc-steps li.done { color: var(--st-done); }
+.rc-steps small { font-weight: 500; }
+.rc-bar { height: 6px; border-radius: 3px; background: var(--side); overflow: hidden; }
+.rc-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+#rc-prog h2 .btn-ghost { padding: 4px 10px; font-size: 12.5px; }
+.rc-doc { padding: 16px 18px; border: 1px solid var(--sheet-line); border-radius: 10px; background: var(--paper); font-size: 14px; line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
+.rc-doc h3 { margin: 14px 0 4px; font-size: 14.5px; color: var(--accent); }
+.rc-doc h4 { margin: 8px 0 2px; font-size: 14px; }
+.rc-doc ul { margin: 0; padding-left: 20px; }
+.rc-doc .none { margin: 0; color: var(--soft); }
+.rc-doc table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13.5px; }
+.rc-doc th, .rc-doc td { border: 1px solid var(--line); padding: 5px 8px; vertical-align: top; }
+.rc-doc th { background: var(--side); color: var(--soft); font-weight: 600; white-space: nowrap; }
+.rc-doc table.act { table-layout: auto; }
+.rc-doc .act col { width: auto !important; }
+.rc-doc .act td:nth-child(2), .rc-doc .act td:nth-child(3) { text-align: center; white-space: nowrap; }
+.rc-doc mark { background: var(--st-todo-bg); color: var(--st-todo); font-weight: 700; padding: 0 2px; border-radius: 3px; }
+.rc-tr summary { cursor: pointer; font-size: 13px; color: var(--soft); }
+.rc-tr pre { max-height: 360px; overflow: auto; margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); font: 12.5px/1.6 var(--font); white-space: pre-wrap; }
+.rc-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.rc-btns .btn-primary, .rc-btns .btn-ghost { padding: 10px 14px; font-size: 14px; }
+.rc-btns .btn-ghost:disabled { opacity: .45; }
+#rc-chk .bad { color: var(--danger); font-weight: 700; }

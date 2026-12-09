@@ -198,9 +198,10 @@ const SKELETON = '1. 주요 논의 내용\n * 소주제\n   - 세부 내용\n\n2
 
 /**
  * 회의록 만들기 화면 열기
- * @param {{list:object[], selId:string|null}} opt list=올려 둔 영수증 전체, selId=먼저 골라 둘 영수증
+ * @param {{list:object[], selId:string|null, prefill?:{topic?:string, gist?:string, date?:string}}} opt
+ *   list=올려 둔 영수증 전체, selId=먼저 골라 둘 영수증, prefill=녹음 회의록에서 넘겨받은 주제·요지·일자
  */
-export function openMinutes({ list, selId }) {
+export function openMinutes({ list, selId, prefill }) {
   $('#minutes')?.remove();
   const rcs = [...list].sort((a, b) => ((a.date || '') < (b.date || '') ? 1 : -1));
   const p = pref.get();
@@ -419,6 +420,13 @@ export function openMinutes({ list, selId }) {
   q('#mn-date').value = '';
   if (selId && rcs.some((r) => r.id === selId)) q('#mn-rc').value = selId;
   pick();
+  if (prefill) {
+    if (prefill.topic) q('#mn-topic').value = prefill.topic;
+    if (prefill.gist) q('#mn-gist').value = prefill.gist;
+    if (prefill.date) { q('#mn-date').value = prefill.date; dateTouched = true; }
+    msg('녹음 회의록의 요지를 넣었습니다. ✨ 초안 만들기를 누르세요.');
+    refresh();
+  }
   if (!q('#mn-date').value) {
     const n = new Date();
     q('#mn-date').value = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;

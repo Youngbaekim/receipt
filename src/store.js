@@ -1,7 +1,7 @@
-// 저장소 — Firestore users/{uid}/receipts(영수증 정보) · users/{uid}/receiptImages(사진)
+// 저장소 — Firestore users/{uid}/receipts(영수증 정보) · users/{uid}/receiptImages(사진) · users/{uid}/meetings(녹음 회의록)
 // 쓰기는 기기 안 사본에 먼저 반영되고, 온라인이 되면 서버로 자동 전송됩니다.
 import {
-  collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, getDoc, writeBatch, Bytes,
+  collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, getDoc, getDocs, writeBatch, Bytes, query, orderBy, limit,
 } from 'firebase/firestore';
 import { fs } from './firebase.js';
 
@@ -19,7 +19,7 @@ let onError = null;
 
 // 점검용 가짜 저장소 (개발 서버 + 주소 끝 ?demo 일 때만)
 export const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
-const mem = { recs: new Map(), imgs: new Map(), cb: null };
+const mem = { recs: new Map(), imgs: new Map(), meets: new Map(), cb: null };
 const memEmit = () => setTimeout(() => mem.cb?.([...mem.recs.values()].map((r) => ({ ...r })), { fromCache: false, pending: false }), 0);
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -115,4 +115,28 @@ export function forgetImage(id) {
   const u = imgCache.get(id);
   if (u) URL.revokeObjectURL(u);
   imgCache.delete(id);
+}
+
+/* ───────── 녹음 회의록 (users/{uid}/meetings) ───────── */
+const meetCol = () => collection(fs, 'users', uid, 'meetings');
+const meetRef = (id) => doc(fs, 'users', uid, 'meetings', id);
+
+/** 최근 회의록 목록 (전사문 포함) */
+export async function listMeetings(n = 30) {
+  if (!uid) return [];
+  if (DEMO) return [...mem.meets.values()].sort((a, b) => b.createdAt - a.createdAt).slice(0, n).map((m) => ({ ...m }));
+  const snap = await getDocs(query(meetCol(), orderBy('createdAt', 'desc'), limit(n)));
+  return snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+}
+
+/** 회의록 저장(합치기) — 실패하면 오류를 그대로 던짐(화면에서 안내) */
+export function saveMeeting(m) {
+  const { id, ...rest } = m;
+  if (DEMO) { mem.meets.set(id, { ...(mem.meets.get(id) || {}), ...clean(rest), id, updatedAt: Date.now() }); return Promise.resolve(); }
+  return setDoc(meetRef(id), clean({ ...rest, updatedAt: Date.now() }), { merge: true });
+}
+
+export function removeMeeting(id) {
+  if (DEMO) { mem.meets.delete(id); return Promise.resolve(); }
+  return deleteDoc(meetRef(id));
 }

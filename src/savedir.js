@@ -57,8 +57,6 @@ export async function saveToDir(h, name, blob) {
   return final;
 }
 /** 저장 위치 묻기 — 단추를 누른 직후에 불러야 함. 닫으면 AbortError */
-export const askFile = (name) => window.showSaveFilePicker({
-  id: 'ybr-minutes', suggestedName: name,
-  types: [{ description: '한글 문서 (HWPX)', accept: { 'application/hwp+zip': ['.hwpx'] } }],
-});
+const HWPX = { description: '한글 문서 (HWPX)', accept: { 'application/hwp+zip': ['.hwpx'] } };
+export const askFile = (name, type = HWPX) => window.showSaveFilePicker({ id: 'ybr-minutes', suggestedName: name, types: [type] });
 export async function writeFile(fh, blob) { await write(fh, blob); return fh.name; }

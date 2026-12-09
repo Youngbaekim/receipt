@@ -460,6 +460,40 @@ async function sendToMinutes() {
   openMinutes({ list: state.list, selId: state.selId });
 }
 
+/** 녹음으로 회의록 만들기 — 결과를 지출결의 회의록으로 넘기면 같은 날 영수증을 먼저 골라 둠 */
+async function openRec(file) {
+  if (!state.user) return toast('먼저 로그인해 주세요.');
+  await flushSave();
+  const { openRecording } = await import('./recording.js');
+  openRecording({
+    file,
+    toMinutes: (p) => openMinutes({ list: state.list, selId: state.list.find((r) => p.date && r.date === p.date)?.id ?? null, prefill: p }),
+  });
+}
+
+/** 휴대폰 음성 녹음 앱에서 '공유 → YB영수증'으로 보낸 녹음 받기 (서비스 워커가 잠시 보관해 둔 파일) */
+let sharedChecked = false;
+async function takeSharedAudio() {
+  if (sharedChecked) return;
+  sharedChecked = true;
+  if (new URLSearchParams(location.search).get('share') !== 'audio') return;
+  history.replaceState(null, '', location.pathname);
+  try {
+    const key = new URL(`${import.meta.env.BASE_URL}__shared-audio`, location.origin).href;
+    const c = await caches.open('ybr-share');
+    const res = await c.match(key);
+    if (!res) return toast('공유한 녹음 파일을 찾지 못했습니다. 다시 공유해 주세요.', 5000);
+    const blob = await res.blob();
+    const name = decodeURIComponent(res.headers.get('x-name') || '녹음.m4a');
+    const file = new File([blob], name, { type: blob.type || 'audio/mp4', lastModified: Number(res.headers.get('x-mtime')) || Date.now() });
+    await c.delete(key);
+    openRec(file);
+  } catch (e) {
+    console.error('[YB-Receipt] 공유 받기', e);
+    toast(`공유한 녹음을 열지 못했습니다: ${e.message || e}`, 5000);
+  }
+}
+
 async function removeCurrent() {
   const r = current();
   if (!r) return;
@@ -550,6 +584,7 @@ function mainMenu(anchor) {
     <button data-a="excel">📊 엑셀로 내보내기 <span class="k">${t.list.length}건</span></button>
     <button data-a="print">🖨 증빙 인쇄·PDF <span class="k">${t.list.length}건</span></button>
     <button data-a="minutes">📝 회의록 만들기 <span class="k">영수증 선택</span></button>
+    <button data-a="rec">🎙 녹음으로 회의록 만들기 <span class="k">워치·휴대폰</span></button>
     <hr />
     <button data-a="backup">💾 전체 백업 <span class="k">${state.list.length}건</span></button>
     <button data-a="restore">♻ 백업에서 복원</button>
@@ -572,6 +607,7 @@ async function doAction(a) {
   if (a === 'manual') return addManual();
   if (a === 'restore') return $('#file-restore').click();
   if (a === 'minutes') return sendToMinutes();
+  if (a === 'rec') return openRec();
   if (a === 'signout') {
     if (confirm('로그아웃할까요? 다시 로그인하면 영수증이 그대로 보입니다.')) await signOutUser();
     return;
@@ -814,6 +850,7 @@ function onAuth(user) {
   }
   document.body.classList.remove('signed-out');
   $('#account').textContent = user.email || '';
+  takeSharedAudio();
   setSync('pending', '● 연결 중…');
   store.start(user.uid, (list, meta) => {
     // 이 기기에서 아직 저장 전인(입력 중) 값은 유지

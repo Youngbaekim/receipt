@@ -10,6 +10,16 @@
   "lang": "ko",
   "id": "./",
   "orientation": "any",
+  "share_target": {
+    "action": "./share-audio",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        { "name": "audio", "accept": ["audio/*", ".m4a", ".mp3", ".wav", ".aac", ".ogg", ".amr", ".3gp"] }
+      ]
+    }
+  },
   "icons": [
     {
       "src": "icons/icon.svg",

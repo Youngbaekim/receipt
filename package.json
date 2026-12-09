@@ -1,7 +1,7 @@
 {
   "name": "yb-receipt",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "description": "YB-Receipt 업무 영수증 증빙 관리",
   "scripts": {
@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "firebase": "^13.2.0",
+    "mp4box": "^2.6.0",
     "tesseract.js": "^7.0.0",
     "write-excel-file": "^4.1.1"
   }
